@@ -2,7 +2,7 @@ name: Android build checks
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, unknown-developer/privchat-release-safety ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:

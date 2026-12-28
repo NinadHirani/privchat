@@ -2,15 +2,20 @@ name: PrivChat Protocol CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, unknown-developer/privchat-release-safety ]
   pull_request:
     branches: [ main, master ]
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5

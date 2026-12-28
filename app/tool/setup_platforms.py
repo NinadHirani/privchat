@@ -21,12 +21,22 @@ def copy_tree(src, dst):
         rel = os.path.relpath(base, src)
         os.makedirs(os.path.join(dst, rel), exist_ok=True)
         for f in files:
+            # Native overlays must never carry signing material.
+            if f.lower().endswith((".jks", ".keystore", ".p12", ".pfx")) or f.lower() == "key.properties":
+                continue
             shutil.copy2(os.path.join(base, f), os.path.join(dst, rel, f))
             say(f"overlay {os.path.join(rel, f)}")
 
 def android():
     if not os.path.isdir(p("android", "app")):
         sys.exit("android/app missing — run `flutter create ...` first (see header).")
+    # A previously generated project may still have an obsolete signing setup.
+    # Fail before modifying it; use a fresh generated platform for CI/debug work.
+    for gradle in (p("android", "app", "build.gradle.kts"), p("android", "app", "build.gradle")):
+        if os.path.isfile(gradle):
+            with open(gradle, encoding="utf-8") as source:
+                if "privchat-release.jks" in source.read():
+                    sys.exit("Legacy release signing config detected. Use a clean generated Android platform; release builds remain on hold.")
     print("Android:")
     # remove the template MainActivity flutter create generated under another package path
     kroot = p("android", "app", "src", "main", "kotlin")
@@ -54,9 +64,7 @@ def android():
                 s = s.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services")', 1)
             else:
                 s += '\napply(plugin = "com.google.gms.google-services")\n'
-        if "privchat-release.jks" not in s:
-            s += '\nandroid {\n    signingConfigs {\n        create("release") {\n            keyAlias = "privchat"\n            keyPassword = "privchat123"\n            storeFile = file("privchat-release.jks")\n            storePassword = "privchat123"\n        }\n    }\n    buildTypes {\n        getByName("release") {\n            signingConfig = signingConfigs.getByName("release")\n        }\n    }\n}\n'
-        open(kts, "w").write(s); say("patched build.gradle.kts (compileSdk 36, minSdk 24, desugaring, app id, google-services, signing)")
+        open(kts, "w").write(s); say("patched build.gradle.kts (compileSdk 36, minSdk 24, desugaring, app id, google-services)")
     elif os.path.exists(groovy):
         s = open(groovy).read()
         s = re.sub(r"compileSdk(Version)?\s*=?\s*[^\n]+", "compileSdkVersion 36", s, count=1)
@@ -70,9 +78,7 @@ def android():
             s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
         if "com.google.gms.google-services" not in s:
             s += "\napply plugin: 'com.google.gms.google-services'\n"
-        if "privchat-release.jks" not in s:
-            s += "\nandroid {\n    signingConfigs {\n        release {\n            keyAlias 'privchat'\n            keyPassword 'privchat123'\n            storeFile file('privchat-release.jks')\n            storePassword 'privchat123'\n        }\n    }\n    buildTypes {\n        release {\n            signingConfig signingConfigs.release\n        }\n    }\n}\n"
-        open(groovy, "w").write(s); say("patched build.gradle (compileSdk 36, minSdk 24, desugaring, app id, google-services, signing)")
+        open(groovy, "w").write(s); say("patched build.gradle (compileSdk 36, minSdk 24, desugaring, app id, google-services)")
     else:
         say("WARNING: no app build.gradle found")
 

@@ -31,7 +31,9 @@ app/android/**/build/
 app/android/app/build/
 *.keystore
 *.jks
-!app/native_overlay/android/app/privchat-release.jks
+*.p12
+*.pfx
+**/key.properties
 
 # iOS
 Pods/

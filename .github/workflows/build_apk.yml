@@ -1,21 +1,24 @@
-name: Build Android APK
+name: Android build checks
 
 on:
   push:
     branches: [ main ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-apk:
-    name: Build Android Release APK
+    name: Flutter tests and debug APK build
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -34,6 +37,9 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Test overlay file hygiene
+        run: python3 -m unittest discover -s app/tool/tests -p 'test_*.py' -v
+
       - name: Initialize platform templates and overlay
         run: |
           cd app
@@ -45,43 +51,10 @@ jobs:
       - name: Set up Android SDK platform 36
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
 
-      - name: Build Android APK
+      - name: Verify debug build (no distribution)
         run: |
           cd app
-          flutter build apk --release --split-per-abi
-          ls -lh build/app/outputs/flutter-apk/
-
-      - name: Upload APKs as Workflow Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: pritoy-android-apks
-          path: app/build/app/outputs/flutter-apk/*.apk
-          if-no-files-found: error
-
-      - name: Create or Update GitHub Release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            TAG_NAME="${{ github.ref_name }}"
-          else
-            APP_VER=$(grep '^version:' app/pubspec.yaml | head -n 1 | awk '{print $2}' | cut -d'+' -f1)
-            TAG_NAME="v${APP_VER}"
-          fi
-          echo "Target Release Tag: $TAG_NAME"
-
-          # Ensure the release exists before uploading
-          gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
-            gh release create "$TAG_NAME" --title "Pritoy $TAG_NAME" --notes "Automatic release for Pritoy $TAG_NAME" --repo "$GITHUB_REPOSITORY"
-
-          cd app/build/app/outputs/flutter-apk/
-
-          # Upload split APKs with both Pritoy- prefixed names and standard names
-          gh release upload "$TAG_NAME" \
-            app-arm64-v8a-release.apk#Pritoy-arm64-v8a-release.apk \
-            app-armeabi-v7a-release.apk#Pritoy-armeabi-v7a-release.apk \
-            app-x86_64-release.apk#Pritoy-x86_64-release.apk \
-            --repo "$GITHUB_REPOSITORY" --clobber
-
+          flutter build apk --debug
+          test -f build/app/outputs/flutter-apk/app-debug.apk

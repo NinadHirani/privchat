@@ -36,7 +36,7 @@ flutter run                           # on a real device (emulators can't do LAN
 Put both phones on the same Wi-Fi or one phone's hotspot (mobile data can be OFF).
 They appear under *New chat → Nearby*. Verify the safety number in *Contact info*.
 
-Laptop as a test peer (same network):
+The desktop test peer can also run entirely on loopback with `--bind 127.0.0.1 --no-beacon` and separate temporary seed files. Script mode reports success only after receiving matching encrypted delivery acknowledgements; no peer or missing acknowledgement returns nonzero. Run `PYTHONPATH=protocol python3 -m pytest protocol/tests -q` from the repo root for 19 protocol and two-process CLI tests. This demonstrates desktop reference interoperability, not Android-to-Android or iOS delivery.\n\nLaptop as a test peer (same network):
 ```bash
 cd protocol && python3 tools/peer_cli.py --name Laptop
 ```
@@ -44,7 +44,7 @@ cd protocol && python3 tools/peer_cli.py --name Laptop
 ## Layout
 | Path | What |
 |---|---|
-| `protocol/` | Python reference implementation, 17 tests, test vectors, CLI peer |
+| `protocol/` | Python reference implementation, 19 tests, test vectors, CLI peer |
 | `docs/PROTOCOL.md` | Wire protocol & threat model |
 | `app/lib/core/` | crypto, networking, storage, services |
 | `app/lib/ui/` | screens |

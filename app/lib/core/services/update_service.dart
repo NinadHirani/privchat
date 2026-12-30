@@ -1,13 +1,7 @@
-import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:open_filex/open_filex.dart';
-import 'package:path_provider/path_provider.dart';
-import '../constants/app_version.dart';
-import '../../ui/widgets/update_dialog.dart';
 
 /// Asset item in a GitHub release.
 class ReleaseAsset {
@@ -139,18 +133,15 @@ class DownloadProgress {
   }
 }
 
-/// Service managing in-app auto updates from GitHub releases.
+/// Local update-state facade; release distribution remains disabled.
 class UpdateService extends ChangeNotifier {
   static const String repoOwner = 'NinadHirani';
   static const String repoName = 'privchat';
-  static const String fastMirrorPrefix = 'https://ghfast.top/';
   static const MethodChannel _sys = MethodChannel('privchat/system');
 
-  bool _isChecking = false;
-  bool get isChecking => _isChecking;
+  bool get isChecking => false;
 
-  bool _isDialogShowing = false;
-  bool get isDialogShowing => _isDialogShowing;
+  bool get isDialogShowing => false;
 
   UpdateCheckResult? _lastResult;
   UpdateCheckResult? get lastResult => _lastResult;
@@ -203,215 +194,34 @@ class UpdateService extends ChangeNotifier {
     return assets.first;
   }
 
-  /// Checks GitHub Releases API for latest version.
+  /// Release distribution is disabled until signing and the update chain are reviewed.
+  static const String releaseHold =
+      'Updates are paused pending release verification. Use a local development build.';
+
   Future<UpdateCheckResult> check({bool silent = true}) async {
-    if (_isChecking) {
-      return _lastResult ?? const UpdateCheckResult(hasUpdate: false);
-    }
-
-    _isChecking = true;
+    const result = UpdateCheckResult(hasUpdate: false, error: releaseHold);
+    _lastResult = result;
     notifyListeners();
-
-    try {
-      final url = Uri.parse('https://api.github.com/repos/$repoOwner/$repoName/releases/latest');
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
-
-      final req = await client.getUrl(url);
-      req.headers.set('User-Agent', 'Pritoy-App/${AppVersion.current}');
-      req.headers.set('Accept', 'application/vnd.github.v3+json');
-
-      final resp = await req.close().timeout(const Duration(seconds: 8));
-      if (resp.statusCode != 200) {
-        final err = 'GitHub returned HTTP ${resp.statusCode}';
-        final res = UpdateCheckResult(hasUpdate: false, error: err);
-        _lastResult = res;
-        _isChecking = false;
-        notifyListeners();
-        return res;
-      }
-
-      final bodyStr = await resp.transform(utf8.decoder).join();
-      final data = jsonDecode(bodyStr) as Map<String, dynamic>;
-      final release = AppRelease.fromJson(data);
-
-      final isNewer = AppVersion.isNewer(release.tagName, AppVersion.current);
-      if (!isNewer) {
-        final res = UpdateCheckResult(hasUpdate: false, release: release);
-        _lastResult = res;
-        _isChecking = false;
-        notifyListeners();
-        return res;
-      }
-
-      final abis = await getDeviceAbis();
-      final targetAsset = selectBestAsset(release.assets, abis);
-
-      final res = UpdateCheckResult(
-        hasUpdate: true,
-        release: release,
-        targetAsset: targetAsset,
-      );
-      _lastResult = res;
-      _isChecking = false;
-      notifyListeners();
-      return res;
-    } catch (e) {
-      final res = UpdateCheckResult(hasUpdate: false, error: e.toString());
-      _lastResult = res;
-      _isChecking = false;
-      notifyListeners();
-      return res;
-    }
+    return result;
   }
 
-  /// Downloads an asset with streaming progress, automatically falling back to CDN fast mirror.
   Future<File> downloadAsset({
     required ReleaseAsset asset,
     required void Function(DownloadProgress) onProgress,
   }) async {
-    final tempDir = await getTemporaryDirectory();
-    final sanitizeName = asset.name.replaceAll(RegExp(r'[^\w\.-]'), '_');
-    final targetFile = File('${tempDir.path}/$sanitizeName');
-
-    // Attempt direct GitHub download first
-    try {
-      onProgress(DownloadProgress(
-        received: 0,
-        total: asset.size,
-        isMirror: false,
-        statusMessage: 'Downloading from GitHub Releases…',
-      ));
-      return await _downloadToFile(
-        url: asset.downloadUrl,
-        targetFile: targetFile,
-        expectedSize: asset.size,
-        isMirror: false,
-        onProgress: onProgress,
-      );
-    } catch (e) {
-      debugPrint('Direct GitHub download failed ($e). Falling back to Fast CDN mirror…');
-    }
-
-    // Fallback: fast mirror
-    final mirrorUrl = '$fastMirrorPrefix${asset.downloadUrl}';
-    onProgress(DownloadProgress(
-      received: 0,
-      total: asset.size,
-      isMirror: true,
-      statusMessage: 'Connecting via Fast Global Mirror…',
-    ));
-    return await _downloadToFile(
-      url: mirrorUrl,
-      targetFile: targetFile,
-      expectedSize: asset.size,
-      isMirror: true,
-      onProgress: onProgress,
-    );
+    throw StateError(releaseHold);
   }
 
-  Future<File> _downloadToFile({
-    required String url,
-    required File targetFile,
-    required int expectedSize,
-    required bool isMirror,
-    required void Function(DownloadProgress) onProgress,
-  }) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
-    final req = await client.getUrl(Uri.parse(url));
-    req.headers.set('User-Agent', 'Pritoy-App/${AppVersion.current}');
-    req.followRedirects = true;
+  Future<bool> installApk(File file) async => false;
 
-    final resp = await req.close();
-    if (resp.statusCode != 200 && resp.statusCode != 206) {
-      throw HttpException('Failed with status ${resp.statusCode}', uri: Uri.parse(url));
-    }
-
-    final total = resp.contentLength > 0 ? resp.contentLength : expectedSize;
-    if (await targetFile.exists()) {
-      await targetFile.delete();
-    }
-
-    final sink = targetFile.openWrite();
-    var received = 0;
-
-    await resp.listen(
-      (chunk) {
-        sink.add(chunk);
-        received += chunk.length;
-        onProgress(DownloadProgress(
-          received: received,
-          total: total,
-          isMirror: isMirror,
-        ));
-      },
-      cancelOnError: true,
-    ).asFuture();
-
-    await sink.flush();
-    await sink.close();
-
-    if (!await targetFile.exists() || await targetFile.length() == 0) {
-      throw const FileSystemException('Downloaded APK file is empty');
-    }
-
-    return targetFile;
-  }
-
-  /// Prompts Android OS to install the downloaded APK.
-  Future<bool> installApk(File file) async {
-    if (!await file.exists()) return false;
-
-    // Use OpenFilex to start the package installer intent
-    try {
-      final res = await OpenFilex.open(
-        file.path,
-        type: 'application/vnd.android.package-archive',
-      );
-      if (res.type == ResultType.done) return true;
-    } catch (e) {
-      debugPrint('OpenFilex install notice: $e');
-    }
-
-    return true;
-  }
-
-  /// Checks on launch and shows the blocking modal pop-up if an update is found.
   Future<void> checkOnLaunch(BuildContext context) async {
-    if (_isDialogShowing) return;
-
-    // Wait a brief delay for app UI bootstrap to settle
-    await Future.delayed(const Duration(milliseconds: 1500));
-    if (!context.mounted) return;
-
-    final res = await check(silent: true);
-    if (!context.mounted) return;
-
-    if (res.hasUpdate && res.release != null && res.targetAsset != null) {
-      showUpdateDialog(context: context, result: res);
-    }
+    // No network, download, or blocking dialog when starting an offline build.
   }
 
-  /// Displays the blocking update modal dialog.
   Future<void> showUpdateDialog({
     required BuildContext context,
     required UpdateCheckResult result,
   }) async {
-    if (_isDialogShowing) return;
-    _isDialogShowing = true;
-    notifyListeners();
-
-    try {
-      await showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => UpdateDialog(
-          service: this,
-          result: result,
-        ),
-      );
-    } finally {
-      _isDialogShowing = false;
-      notifyListeners();
-    }
+    // Never show a forced updater while distribution is on hold.
   }
 }

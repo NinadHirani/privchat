@@ -1,10 +1,8 @@
-# Pritoy — serverless, offline, end-to-end encrypted messenger (Android + iOS)
+# Pritoy / PrivChat — offline messenger development project
 
-No servers · no accounts · no phone number · no internet required.
-Phones find each other on the same Wi-Fi / hotspot (and Wi-Fi Direct on Android,
-Multipeer on iPhone) and talk directly, end-to-end encrypted with libsodium.
+A development project exploring serverless local-network messaging with a Python protocol reference and Flutter client. Android debug builds and protocol tests pass; production security, two-device delivery, and iOS behavior require further verification.
 
-## Features
+## Implemented feature areas (device verification pending)
 1:1 chat · group chats (admins, add/remove, rename) · voice & video calls (WebRTC, LAN only) ·
 photos / videos / documents / voice notes · location + live location · contact cards ·
 status (24 h) · read receipts, typing, reactions, reply, forward, delete-for-everyone ·
@@ -12,19 +10,16 @@ disappearing messages · safety-number / QR verification · biometric app lock �
 encrypted database (SQLCipher) + encrypted media vault · screenshot blocking (Android) ·
 store-and-forward outbox (messages go out automatically when the contact comes back in range).
 
-## ⚡ Download Android APK
+## Development status
 
-Install Pritoy directly on your Android phone without needing to compile anything:
+Use the local debug-build instructions below and synthetic data. Public APK
+distribution and in-app updating are on hold while release verification is
+completed. Previous release artifacts and installed applications have not
+been modified or revalidated by this source change. Do not install older
+builds based on this README.
 
-| Architecture | Download Link | Fast Global CDN Mirror | Size | Best For |
-|---|---|---|---|---|
-| **ARM64 (Recommended)** | [Direct Download](https://github.com/NinadHirani/privchat/releases/download/v1.0.0/app-arm64-v8a-release.apk) | [⚡ Fast Mirror](https://ghfast.top/https://github.com/NinadHirani/privchat/releases/download/v1.0.0/app-arm64-v8a-release.apk) | **43 MB** | 99% of modern Android phones (Samsung, Pixel, OnePlus, Xiaomi, etc.) |
-| **ARM 32-bit** | [Direct Download](https://github.com/NinadHirani/privchat/releases/download/v1.0.0/app-armeabi-v7a-release.apk) | [⚡ Fast Mirror](https://ghfast.top/https://github.com/NinadHirani/privchat/releases/download/v1.0.0/app-armeabi-v7a-release.apk) | **34 MB** | Older Android devices |
-| **Universal (All CPUs)** | [Direct Download](https://github.com/NinadHirani/privchat/releases/download/v1.0.0/app-release.apk) | [⚡ Fast Mirror](https://ghfast.top/https://github.com/NinadHirani/privchat/releases/download/v1.0.0/app-release.apk) | **118 MB** | Works on any device |
-
-> **Tip:** If your standard GitHub download is slow or throttled, click the **⚡ Fast Mirror** link for high-speed download.
->
-> 🔄 **In-App Auto-Updates:** Once installed, Pritoy automatically detects new releases on startup and downloads/installs updates directly inside the app with fast CDN failover — users never need to revisit the repository to update.
+See [release readiness](docs/release-readiness.md). This repository does not
+claim audited production security.
 
 ## Build (needs Flutter ≥ 3.22; Android Studio; Xcode on a Mac for iOS)
 ```bash

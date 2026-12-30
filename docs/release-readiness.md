@@ -11,3 +11,5 @@ Before resuming public releases:
 - Require review and explicit distribution approval. Existing release records and installed apps are unchanged by this development branch.
 
 No signing keys have been opened, rotated, or revoked. Removing signing material from a new branch does not remove it from existing branches or history.
+
+The source updater is disabled: no release check, automated download, installer invocation, or forced update dialog is available until verification. This does not alter existing installations or old release artifacts. Development APK checks do not publish artifacts.

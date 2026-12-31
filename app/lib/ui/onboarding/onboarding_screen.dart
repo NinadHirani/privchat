@@ -196,6 +196,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _signInWithEmail() async {
     if (_busy) return;
+    if (!FirebaseStatus.ready) {
+      return toast(context, 'Email sign-in unavailable. Use offline identity instead.');
+    }
     final email = _email.text.trim().toLowerCase();
     final password = _password.text.trim();
 
@@ -234,9 +237,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       }
 
       final fbUser = userCred?.user;
+      if (fbUser == null) throw StateError('No authenticated user returned');
+      if (!mounted) return;
       setState(() {
-        _googleEmail = fbUser?.email ?? email;
-        _photoUrl = fbUser?.photoURL;
+        _googleEmail = fbUser.email ?? email;
+        _photoUrl = fbUser.photoURL;
         if (_name.text.trim().isEmpty) {
           final prefix = email.split('@').first;
           _name.text = prefix.isNotEmpty

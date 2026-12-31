@@ -18,10 +18,11 @@ class FirebaseStatus {
     try {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
-      );
+      ).timeout(const Duration(seconds: 8));
       ready = true;
       error = null;
     } catch (e) {
+      ready = false;
       error = e.toString();
       debugPrint(
         'Firebase initialization failed; Google/phone sign-in will be '

@@ -23,17 +23,22 @@ def test():
     apk = Path("app/build/app/outputs/flutter-apk/app-debug.apk")
     assert apk.is_file(), "Debug APK missing"
     assert "Success" in adb("install", "-r", str(apk), timeout=180)
+    assert "Success" in adb("shell", "pm", "clear", PACKAGE), "Could not reset disposable emulator app data"
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+    adb("shell", "wm", "dismiss-keyguard")
     adb("shell", "svc", "wifi", "disable")
     adb("shell", "svc", "data", "disable")
     adb("logcat", "-c")
     assert "Status: ok" in adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity", timeout=90)
 
     def label(target: str, tap: bool = False):
-        deadline = time.monotonic() + 75
+        deadline = time.monotonic() + 100
+        visible = []
         while time.monotonic() < deadline:
             try:
                 adb("shell", "uiautomator", "dump", "/sdcard/privchat-smoke.xml", timeout=20)
                 root = ET.fromstring(adb("shell", "cat", "/sdcard/privchat-smoke.xml"))
+                visible = [value for node in root.iter("node") for value in (node.get("text", ""), node.get("content-desc", "")) if value]
                 candidates = []
                 for node in root.iter("node"):
                     values = [node.get("text", ""), node.get("content-desc", "")]
@@ -52,6 +57,15 @@ def test():
             except (subprocess.SubprocessError, ET.ParseError):
                 pass
             time.sleep(1)
+        print("Visible labels:", visible[:30], flush=True)
+        for command in [("shell", "dumpsys", "activity", "activities"), ("logcat", "-d", "-b", "crash"), ("logcat", "-d", "-s", "flutter", "AndroidRuntime")]:
+            try:
+                output = adb(*command)
+                if command[0] == "shell":
+                    output = "\n".join(line for line in output.splitlines() if "mResumedActivity" in line or "topResumedActivity" in line)
+                print("Diagnostics:", output[-6000:], flush=True)
+            except subprocess.SubprocessError as error:
+                print("Diagnostic command failed:", type(error).__name__, flush=True)
         raise AssertionError("Expected onboarding element not visible: " + target)
 
     label("Private by design")
